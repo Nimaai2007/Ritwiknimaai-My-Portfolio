@@ -1367,9 +1367,20 @@ nav.nav-in {
     top: 1.5rem;
   }
 
-  .hero-name {
-    font-size: 18vw;
-  }
+.hero-name {
+  font-size: 18vw;
+}
+
+.hero-photo-wrap {
+  height: 55%;
+  width: 70%;
+  max-width: 280px;
+}
+
+.hero-photo-wrap img {
+  height: auto;
+  width: 100%;
+}
 
   .about {
     padding: 4rem 1.5rem;
