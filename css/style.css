@@ -923,6 +923,13 @@ nav.nav-in.nav-hidden {
   display: none;
 }
 
+.proj-extra {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: height 0.8s cubic-bezier(.22, 1, .36, 1), opacity 0.65s ease-in-out;
+}
+
 .proj-extra-list {
   border-top: 1px solid var(--rule);
 }

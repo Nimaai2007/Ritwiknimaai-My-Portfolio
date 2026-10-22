@@ -444,10 +444,49 @@
     var panel = document.getElementById(toggle.getAttribute('aria-controls'));
     if (!panel) return;
 
+    var animationId = 0;
+
+    panel.addEventListener('transitionend', function (event) {
+      if (event.target !== panel || event.propertyName !== 'height') return;
+      if (Number(panel.getAttribute('data-animation-id')) !== animationId) return;
+
+      if (toggle.getAttribute('aria-expanded') === 'true') {
+        panel.style.height = 'auto';
+      } else {
+        panel.hidden = true;
+      }
+    });
+
     toggle.addEventListener('click', function () {
       var isExpanded = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', String(!isExpanded));
-      panel.hidden = isExpanded;
+      var shouldExpand = !isExpanded;
+      var currentHeight = panel.hidden ? 0 : panel.getBoundingClientRect().height;
+
+      animationId += 1;
+      panel.setAttribute('data-animation-id', String(animationId));
+      toggle.setAttribute('aria-expanded', String(shouldExpand));
+      panel.setAttribute('aria-hidden', String(!shouldExpand));
+      panel.inert = !shouldExpand;
+
+      if (shouldExpand) {
+        panel.hidden = false;
+      }
+
+      panel.style.height = currentHeight + 'px';
+      panel.style.opacity = shouldExpand ? '0' : getComputedStyle(panel).opacity;
+      panel.offsetHeight;
+
+      if (reducedMotion) {
+        panel.style.height = shouldExpand ? 'auto' : '0';
+        panel.style.opacity = shouldExpand ? '1' : '0';
+        if (!shouldExpand) panel.hidden = true;
+        return;
+      }
+
+      requestAnimationFrame(function () {
+        panel.style.height = shouldExpand ? panel.scrollHeight + 'px' : '0';
+        panel.style.opacity = shouldExpand ? '1' : '0';
+      });
     });
   }
 
