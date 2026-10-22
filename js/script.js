@@ -437,6 +437,20 @@
     });
   }
 
+  function initExtendedBuilds() {
+    var toggle = document.querySelector('.proj-toggle');
+    if (!toggle) return;
+
+    var panel = document.getElementById(toggle.getAttribute('aria-controls'));
+    if (!panel) return;
+
+    toggle.addEventListener('click', function () {
+      var isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', String(!isExpanded));
+      panel.hidden = isExpanded;
+    });
+  }
+
   function initProjectTilt() {
     if (reducedMotion || !isFinePointer) return;
     document.querySelectorAll('.proj-link').forEach(function (card) {
@@ -597,6 +611,7 @@
     initMagneticButtons();
     initParallax();
     initFAQ();
+    initExtendedBuilds();
     initProjectHover();
     initProjectTilt();
     initPortraitTilt();

@@ -60,7 +60,6 @@
       nav { transform: translateY(0) !important; opacity: 1 !important; }
       .hero-photo-wrap img { clip-path: inset(0 0 0 0) !important; }
       .hero-name-track { opacity: 1 !important; transform: scale(1) !important; }
-      .scroll-cue { opacity: 1 !important; }
       .reveal,
       .about-arrow-wrap,
       .proj-heading .mask-inner,
@@ -166,8 +165,6 @@
 
       <canvas class="hero-particles" aria-hidden="true"></canvas>
 
-      <span class="hero-pg-index" aria-hidden="true">[01/05]</span>
-
       <div class="arc arc-1">
         <svg class="arc-svg" viewBox="0 0 440 440" aria-hidden="true">
           <circle cx="220" cy="220" r="219" />
@@ -201,11 +198,6 @@
           RITWIK&nbsp;NIMAAI&nbsp;&nbsp;&nbsp;&nbsp;
           RITWIK&nbsp;NIMAAI&nbsp;&nbsp;&nbsp;&nbsp;
         </span>
-      </div>
-
-      <div class="scroll-cue" aria-hidden="true">
-        <span>Scroll down</span>
-        <div class="scroll-line"></div>
       </div>
 
     </section>
@@ -303,26 +295,77 @@
           </div>
         </article>
 
-        <!-- 03 · Dodge Drone -->
-        <!-- TODO(user): Provide Dodge Drone repo/demo URL and replace <div> with <a> -->
-        <!-- MISMATCH: aria-label said "Obstacle detection system" but visible desc says "WiFi CSI-based ambient motion tracking … fall detection" — see report -->
+        <!-- 03 · Extended Builds -->
         <article class="proj-item" role="listitem">
-          <div class="proj-link proj-link--nourl">
-            <span class="proj-num" aria-hidden="true">03</span>
+          <button class="proj-link proj-toggle" type="button" aria-expanded="false"
+            aria-controls="extended-builds-panel">
+            <span class="proj-num" aria-hidden="true">*</span>
             <div class="proj-body">
-              <p class="proj-name">Dodge Drone</p>
-              <p class="proj-desc">WiFi CSI-based ambient motion tracking system for elder care
-                and fall detection. Includes ESP32 firmware, TCN+LSTM classifier,
-                FastAPI microservice, and a live React dashboard.</p>
-              <p class="proj-stack">ESP32<span aria-hidden="true"> · </span>Python<span aria-hidden="true"> ·
-                </span>FastAPI<span aria-hidden="true"> · </span>React</p>
+              <p class="proj-name">Extended Builds</p>
+              <p class="proj-desc">More projects, experiments, and works in progress.</p>
+              <p class="proj-stack">Click to explore</p>
             </div>
-            <span class="proj-arrow" aria-hidden="true">
+            <span class="proj-arrow proj-toggle-icon" aria-hidden="true">
               <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M6 26 L26 6 M26 6 H14 M26 6 V18" stroke="currentColor" stroke-width="1.5"
+                <path d="M8 12 L16 20 L24 12" stroke="currentColor" stroke-width="1.5"
                   stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
+          </button>
+          <div class="proj-extra" id="extended-builds-panel" hidden>
+            <div class="proj-extra-list" role="list">
+              <article class="proj-extra-item" role="listitem">
+                <div class="proj-link proj-link--nourl">
+                  <span class="proj-num" aria-hidden="true">03</span>
+                  <div class="proj-body">
+                    <p class="proj-name">Dodge Drone</p>
+                    <p class="proj-desc">WiFi CSI-based ambient motion tracking system for elder care
+                      and fall detection. Includes ESP32 firmware, TCN+LSTM classifier,
+                      FastAPI microservice, and a live React dashboard.</p>
+                    <p class="proj-stack">ESP32<span aria-hidden="true"> · </span>Python<span aria-hidden="true"> ·
+                      </span>FastAPI<span aria-hidden="true"> · </span>React</p>
+                  </div>
+                  <span class="proj-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M6 26 L26 6 M26 6 H14 M26 6 V18" stroke="currentColor" stroke-width="1.5"
+                        stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                </div>
+              </article>
+              <article class="proj-extra-item" role="listitem">
+                <div class="proj-link proj-link--nourl">
+                  <span class="proj-num" aria-hidden="true">04</span>
+                  <div class="proj-body">
+                    <p class="proj-name">More builds coming soon</p>
+                    <p class="proj-desc">Project details will be added here.</p>
+                    <p class="proj-stack">Details coming soon</p>
+                  </div>
+                  <span class="proj-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M6 26 L26 6 M26 6 H14 M26 6 V18" stroke="currentColor" stroke-width="1.5"
+                        stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                </div>
+              </article>
+              <article class="proj-extra-item" role="listitem">
+                <div class="proj-link proj-link--nourl">
+                  <span class="proj-num" aria-hidden="true">05</span>
+                  <div class="proj-body">
+                    <p class="proj-name">More builds coming soon</p>
+                    <p class="proj-desc">Project details will be added here.</p>
+                    <p class="proj-stack">Details coming soon</p>
+                  </div>
+                  <span class="proj-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M6 26 L26 6 M26 6 H14 M26 6 V18" stroke="currentColor" stroke-width="1.5"
+                        stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                </div>
+              </article>
+            </div>
           </div>
         </article>
 
