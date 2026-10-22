@@ -1258,19 +1258,20 @@ nav.nav-in.nav-hidden {
 .skills-portrait-frame img {
   position: absolute;
   z-index: 1;
-  right: -8%;
-  bottom: -2%;
-  height: 92%;
+  right: 50%;
+  bottom: 0;
+  width: auto;
+  height: 90%;
   max-width: none;
   filter: grayscale(0.85) contrast(1.08);
-  transform: scale(1.02);
-  transform-origin: bottom right;
+  transform: translateX(50%);
+  transform-origin: bottom center;
   transition: filter 0.6s ease, transform 0.7s cubic-bezier(.16, 1, .3, 1);
 }
 
 .skills-portrait-frame:hover img {
   filter: grayscale(0) contrast(1.12) saturate(1.15);
-  transform: scale(1.08) translateX(-2%);
+  transform: translateX(50%) scale(1.08);
 }
 
 .portrait-grid {
@@ -1797,7 +1798,7 @@ nav.nav-in.nav-hidden {
     position: relative;
     top: auto;
     right: auto;
-    width: min(78vw, 320px);
+    width: min(78vw, 240px);
     height: min(112vw, 460px);
     margin: 0 auto 4rem;
   }
