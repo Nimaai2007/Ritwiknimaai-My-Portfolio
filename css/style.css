@@ -1841,6 +1841,12 @@ nav.nav-in.nav-hidden {
   }
 }
 
+@media (max-width: 600px) {
+  .hero-photo-wrap {
+    height: 50%;
+  }
+}
+
 @media (pointer: coarse) {
 
   .cursor-dot,
