@@ -49,74 +49,26 @@
   }
   </script>
 
-  <!-- Inline: set js class on <html> -->
-  <script>document.documentElement.classList.add('js');</script>
+  <!-- Inline: set js class on <html>; flag returning visitors so the preloader never flashes -->
+  <script>
+    document.documentElement.classList.add('js');
+    try {
+      if (sessionStorage.getItem('preloaderShown')) {
+        document.documentElement.classList.add('skip-preloader');
+      }
+    } catch (e) { /* sessionStorage unavailable: just show the preloader */ }
+  </script>
 
-  <!-- No-JS fallback: hide preloader, force-reveal all animated elements -->
+  <!-- No-JS fallback. Nothing is hidden by CSS (GSAP applies every start state from JS),
+       so only the preloader and the collapsed FAQ answers need unlocking. -->
   <noscript>
     <style>
       #preloader {
         display: none !important;
       }
 
-      #page {
-        opacity: 1 !important;
-      }
-
-      nav {
-        transform: translateY(0) !important;
-        opacity: 1 !important;
-      }
-
-      .hero-photo-wrap img {
-        clip-path: inset(0 0 0 0) !important;
-      }
-
-      .hero-name-track {
-        opacity: 1 !important;
-        transform: scale(1) !important;
-      }
-
-      .reveal,
-      .about-arrow-wrap,
-      .proj-heading .mask-inner,
-      .skills-heading .mask-inner,
-      .contact-heading .mask-inner,
-      .proj-item,
-      .skill-bar,
-      .rule-item,
-      .faq-item,
-      .skills-portrait,
-      .about-heading .mask-inner {
-        opacity: 1 !important;
-        transform: none !important;
-        transition: none !important;
-      }
-
-      .skill-bar-track span {
-        transform: scaleX(1) !important;
-        transition: none !important;
-      }
-
-      .arc-svg circle {
-        stroke-dashoffset: 0 !important;
-        transition: none !important;
-      }
-
-      .arc-dot {
-        opacity: 1 !important;
-        transition: none !important;
-      }
-
-      .about-arrow-wrap svg line,
-      .about-arrow-wrap svg polyline {
-        stroke-dashoffset: 0 !important;
-        transition: none !important;
-      }
-
       .faq-answer {
         height: auto !important;
-        opacity: 1 !important;
       }
 
       /* Show mobile nav links without JS (no hamburger available) */
@@ -140,12 +92,29 @@
     href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;900&family=Barlow:ital,wght@0,600;0,700;0,900;1,400&family=Inter:wght@300;400;500;600&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+
+  <!-- GSAP 3.15.1 (latest) — pinned + SRI. `defer` keeps them off the critical rendering path
+       and guarantees execution order: gsap → ScrollTrigger → ScrollToPlugin → script.js -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"
+    integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f"
+    crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"
+    integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j"
+    crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollToPlugin.min.js"
+    integrity="sha384-q1Y74vO1m3eJZX6pQt3gbZym/G34NeI0c5b/PkhvTsiihEqc0ZEomVbS+ThTDjKE"
+    crossorigin="anonymous"></script>
+  <script defer src="js/script.js"></script>
 </head>
 
 <body>
 
   <!-- Skip-to-content link -->
   <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <!-- Scroll progress bar (scaleX driven by ScrollTrigger scrub) -->
+  <div class="scroll-progress" aria-hidden="true"><span class="scroll-progress-bar"></span></div>
 
   <!-- ── PRELOADER ──────────────────────────────── -->
   <div id="preloader" aria-hidden="true">
@@ -207,7 +176,7 @@
           </svg>
         </div>
 
-        <div class="hero-label reveal">
+        <div class="hero-label">
           <p>Student</p>
           <p>Artificial Intelligence &amp; Machine Learning</p>
         </div>
@@ -221,11 +190,12 @@
         </div>
 
         <div class="hero-name-track" aria-hidden="true">
+          <!-- Each word is its own inline-block so GSAP can slide it up inside the track's overflow mask -->
           <span class="hero-name">
-            RITWIK&nbsp;NIMAAI&nbsp;&nbsp;&nbsp;&nbsp;
-            RITWIK&nbsp;NIMAAI&nbsp;&nbsp;&nbsp;&nbsp;
-            RITWIK&nbsp;NIMAAI&nbsp;&nbsp;&nbsp;&nbsp;
-            RITWIK&nbsp;NIMAAI&nbsp;&nbsp;&nbsp;&nbsp;
+            <span class="hero-word">RITWIK</span>&nbsp;<span class="hero-word">NIMAAI</span>&nbsp;&nbsp;&nbsp;&nbsp;
+            <span class="hero-word">RITWIK</span>&nbsp;<span class="hero-word">NIMAAI</span>&nbsp;&nbsp;&nbsp;&nbsp;
+            <span class="hero-word">RITWIK</span>&nbsp;<span class="hero-word">NIMAAI</span>&nbsp;&nbsp;&nbsp;&nbsp;
+            <span class="hero-word">RITWIK</span>&nbsp;<span class="hero-word">NIMAAI</span>&nbsp;&nbsp;&nbsp;&nbsp;
           </span>
         </div>
 
@@ -234,12 +204,12 @@
       <!-- ── 02 / ABOUT ─────────────────────────── -->
       <section class="about" id="about" aria-labelledby="about-heading">
 
-        <h2 class="about-heading reveal" id="about-heading">
+        <h2 class="about-heading" id="about-heading">
           <span class="mask"><span class="mask-inner">/ABOUT</span></span>
         </h2>
 
         <div class="about-body">
-          <div class="about-arrow-wrap reveal reveal-delay-1" aria-hidden="true">
+          <div class="about-arrow-wrap" aria-hidden="true">
             <svg viewBox="0 0 130 130" fill="none" xmlns="http://www.w3.org/2000/svg">
               <line x1="15" y1="115" x2="115" y2="15" stroke="#fff" stroke-width="10" stroke-linecap="square" />
               <polyline points="55,15 115,15 115,75" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="miter"
@@ -248,7 +218,7 @@
           </div>
 
           <!-- TODO(user): Rewrite the About paragraph — the current text mixes first/third person and needs editing -->
-          <div class="about-copy reveal reveal-delay-2">
+          <div class="about-copy">
             <p>
               "I am a Second-year undergraduate student at the Coimbatore Institute of Technology, pursuing a
               Master of Science in Artificial Intelligence and Machine Learning. I am passionate about the intersection
@@ -258,7 +228,7 @@
               structures, algorithms, and introductory AI concepts, providing me with a strong foundation for advanced
               studies and future contributions to the field of artificial intelligence."
             </p>
-            <p class="about-status reveal reveal-delay-3">
+            <p class="about-status">
               Currently looking for internship opportunities.
             </p>
           </div>
@@ -714,15 +684,15 @@
 
           <!-- TODO(user): Review and update skill percentage values -->
           <div class="skill-bars" aria-label="Core skills">
-            <div class="skill-bar reveal">
+            <div class="skill-bar">
               <div class="skill-bar-meta"><span>Python &amp; Machine Learning</span><span>90%</span></div>
               <div class="skill-bar-track"><span style="--skill-level: 90%"></span></div>
             </div>
-            <div class="skill-bar reveal reveal-delay-1">
+            <div class="skill-bar">
               <div class="skill-bar-meta"><span>React &amp; JavaScript</span><span>78%</span></div>
               <div class="skill-bar-track"><span style="--skill-level: 78%"></span></div>
             </div>
-            <div class="skill-bar reveal reveal-delay-2">
+            <div class="skill-bar">
               <div class="skill-bar-meta"><span>FastAPI &amp; Backend</span><span>82%</span></div>
               <div class="skill-bar-track"><span style="--skill-level: 82%"></span></div>
             </div>
@@ -753,7 +723,7 @@
           </div>
         </div>
 
-        <figure class="skills-portrait reveal" aria-label="Portrait of Ritwik Nimaai">
+        <figure class="skills-portrait" aria-label="Portrait of Ritwik Nimaai">
           <div class="skills-portrait-frame">
             <span class="portrait-grid" aria-hidden="true"></span>
             <span class="portrait-kicker">AVAILABLE TO BUILD</span>
@@ -853,8 +823,8 @@
         <div class="contact-cta">
           <div class="cta-rule" aria-hidden="true"></div>
           <p class="cta-headline" aria-label="Let's build something">
-            <span>LET'S BUILD</span>
-            <span>SOMETHING</span>
+            <span class="mask" aria-hidden="true"><span class="mask-inner">LET'S BUILD</span></span>
+            <span class="mask" aria-hidden="true"><span class="mask-inner">SOMETHING</span></span>
           </p>
           <a class="cta-btn" href="mailto:ritwiknimaai@gmail.com" aria-label="Send an email to Ritwik Nimaai">
             <span>HERE</span>
@@ -886,7 +856,6 @@
     </div><!-- #page -->
   </main>
 
-  <script src="js/script.js"></script>
 </body>
 
 </html>

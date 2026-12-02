@@ -1,9 +1,15 @@
 /* ════════════════════════════════════════════════════════════
    DESIGN BY RITWIK NIMAAI — STYLESHEET
-   Original: Reset, Cursor, Preloader, Page, Nav, Hero, About,
-             Reveal/Mask system, Reduced motion, Responsive
-   New (withhoney-inspired): Shared tokens, Projects, Skills/
-             Ticker, Rules, Contact/FAQ, CTA, Footer
+   Reset, Cursor, Preloader, Page, Nav, Hero, About, Mask system,
+   Projects, Skills/Ticker, Rules, Contact/FAQ, CTA, Footer,
+   GSAP support, Responsive, Reduced motion
+
+   GSAP CONVENTION
+   Anything GSAP animates has NO transition / @keyframes here and NO
+   hidden "start" state. GSAP applies start states from JS so that a
+   blocked CDN can never leave content invisible. The only CSS
+   animations left are infinite compositor-only loops that GSAP never
+   touches (hero gradient, name marquee, arc spin, tech ticker).
    ════════════════════════════════════════════════════════════ */
 
 /* ──────────────────────────────────────────
@@ -18,7 +24,9 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  /* Anchor smooth-scrolling is done by GSAP ScrollToPlugin; native smooth
+     scrolling interferes with ScrollTrigger measurements. */
+  scroll-behavior: auto;
 }
 
 body {
@@ -85,7 +93,7 @@ button:focus-visible {
   pointer-events: none;
   border-radius: 50%;
   z-index: 9998;
-  transform: translate(-50%, -50%);
+  opacity: 0; /* faded in by GSAP on the first pointer move */
   will-change: transform;
 }
 
@@ -97,20 +105,30 @@ button:focus-visible {
 }
 
 .cursor-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 34px;
   height: 34px;
   border: 1px solid #fff;
-  mix-blend-mode: difference;
-  transition: width 0.25s cubic-bezier(.16, 1, .3, 1),
-    height 0.25s cubic-bezier(.16, 1, .3, 1),
-    opacity 0.25s ease;
-  opacity: 0.8;
+  mix-blend-mode: difference; /* GSAP swaps this per hover state */
+  /* No will-change here: a promoted layer is rasterised at 34px and then
+     magnified, which blurs the label. Without it Chrome re-rasterises at the
+     final scale. */
+  will-change: auto;
 }
 
-.cursor-ring.is-hovering {
-  width: 56px;
-  height: 56px;
-  opacity: 1;
+/* Label shown inside the ring over project cards (counter-scaled by GSAP) */
+.cursor-ring-label {
+  flex-shrink: 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--cream);
+  opacity: 0;
 }
 
 body.has-custom-cursor,
@@ -130,7 +148,11 @@ body.has-custom-cursor button {
   align-items: center;
   justify-content: center;
   z-index: 9999;
-  transition: transform 0.9s cubic-bezier(.76, 0, .24, 1);
+}
+
+/* Returning visitors: flagged by an inline <head> script, so no flash */
+.skip-preloader #preloader {
+  display: none;
 }
 
 #preloader .pre-content {
@@ -146,8 +168,7 @@ body.has-custom-cursor button {
   font-size: 0.9rem;
   font-weight: 300;
   letter-spacing: 0.04em;
-  opacity: 0;
-  animation: fadeInText 0.8s ease 0.15s forwards;
+  opacity: 0; /* faded in by GSAP */
 }
 
 #preloader .pre-counter {
@@ -160,32 +181,27 @@ body.has-custom-cursor button {
   text-align: center;
 }
 
-@keyframes fadeInText {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-#preloader.preloader-exit {
-  transform: translateY(-100%);
-}
+/* (preloader entrance + exit are GSAP timeline tweens) */
 
 /* ──────────────────────────────────────────
    PAGE WRAPPER
 ────────────────────────────────────────── */
-#page {
-  opacity: 0;
-  transition: opacity 0.6s ease;
+/* Hidden until script.js has applied every GSAP start state, so un-animated
+   content never flashes. The keyframe is a CSS safety net: if the script
+   never runs, the page still appears after 3s. */
+.js #page {
+  visibility: hidden;
+  animation: pageFailsafe 0.01s 3s forwards;
 }
 
-body.is-ready #page {
-  opacity: 1;
+.js body.is-ready #page {
+  visibility: visible;
+}
+
+@keyframes pageFailsafe {
+  to {
+    visibility: visible;
+  }
 }
 
 /* ──────────────────────────────────────────
@@ -203,24 +219,7 @@ nav {
   padding: 0 2.4rem;
   height: 64px;
   border-bottom: 1px solid #e8e8e8;
-  transform: translateY(-100%);
-  opacity: 0;
-  transition: transform 0.8s cubic-bezier(.16, 1, .3, 1), opacity 0.8s ease;
-}
-
-nav.nav-hidden {
-  transform: translateY(-100%);
-  opacity: 0;
-}
-
-nav.nav-in {
-  transform: translateY(0);
-  opacity: 1;
-}
-
-nav.nav-in.nav-hidden {
-  transform: translateY(-100%);
-  opacity: 0;
+  will-change: transform; /* entrance + hide-on-scroll are GSAP */
 }
 
 .nav-brand {
@@ -393,9 +392,7 @@ nav.nav-in.nav-hidden {
    HERO  (01/05)
 ────────────────────────────────────────── */
 .hero {
-  background: linear-gradient(120deg, #E2E0DC, #d8e0dc, #E9DDD7, #E2E0DC);
-  background-size: 240% 240%;
-  animation: heroGradient 18s ease infinite;
+  background: #E2E0DC;
   position: relative;
   height: calc(100vh - 64px);
   overflow: hidden;
@@ -412,15 +409,31 @@ nav.nav-in.nav-hidden {
   pointer-events: none;
 }
 
+/* The drifting gradient used to animate background-position (a full-viewport
+   repaint every frame). Same look, but now the layer is translated on the
+   compositor instead. 240% box = the old 240% background-size. */
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -70%;
+  left: 0;
+  width: 240%;
+  height: 240%;
+  background: linear-gradient(120deg, #E2E0DC, #d8e0dc, #E9DDD7, #E2E0DC);
+  animation: heroGradient 18s ease infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
 @keyframes heroGradient {
 
   0%,
   100% {
-    background-position: 0% 50%;
+    transform: translate3d(0, 0, 0);
   }
 
   50% {
-    background-position: 100% 50%;
+    transform: translate3d(-58.333%, 0, 0);
   }
 }
 
@@ -461,18 +474,10 @@ nav.nav-in.nav-hidden {
   stroke: rgba(0, 0, 0, 0.16);
   stroke-width: 1;
   stroke-dasharray: 1376;
-  stroke-dashoffset: 1376;
-  transition: stroke-dashoffset 1.8s cubic-bezier(.16, 1, .3, 1) 0.4s;
 }
 
 .arc-2 .arc-svg circle {
   stroke-dasharray: 811;
-  stroke-dashoffset: 811;
-  transition-delay: 0.6s;
-}
-
-.arc.in-view .arc-svg circle {
-  stroke-dashoffset: 0;
 }
 
 @keyframes arcRotate {
@@ -491,12 +496,6 @@ nav.nav-in.nav-hidden {
   top: 53%;
   left: -4px;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.5s ease 1.9s;
-}
-
-.arc.in-view .arc-dot {
-  opacity: 1;
 }
 
 /* Hero label */
@@ -519,13 +518,16 @@ nav.nav-in.nav-hidden {
 .hero-photo-wrap {
   position: absolute;
   bottom: 0;
-  left: 50%;
+  /* Centred without a CSS transform so GSAP can own x / y for the parallax */
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
   height: 90%;
   z-index: 6;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  transform: translateX(-50%);
   will-change: transform;
 }
 
@@ -541,12 +543,6 @@ nav.nav-in.nav-hidden {
   display: block;
   object-fit: contain;
   object-position: bottom;
-  clip-path: inset(100% 0 0 0);
-  transition: clip-path 1.1s cubic-bezier(.16, 1, .3, 1) 0.2s;
-}
-
-.hero.hero-in .hero-photo-wrap img {
-  clip-path: inset(0 0 0 0);
 }
 
 /* Scrolling name marquee */
@@ -558,15 +554,11 @@ nav.nav-in.nav-hidden {
   overflow: hidden;
   z-index: 3;
   line-height: 1;
-  opacity: 0;
-  transform: scale(1.05);
-  transition: opacity 0.9s ease 0.25s,
-    transform 1s cubic-bezier(.16, 1, .3, 1) 0.25s;
 }
 
-.hero.hero-in .hero-name-track {
-  opacity: 1;
-  transform: scale(1);
+/* The track is the mask (overflow:hidden); each word slides up inside it */
+.hero-word {
+  display: inline-block;
 }
 
 .hero-name {
@@ -628,16 +620,13 @@ nav.nav-in.nav-hidden {
 .about-heading .mask {
   display: block;
   overflow: hidden;
+  /* room for descenders (g, y, p) — negative margin cancels the layout shift */
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
 }
 
 .about-heading .mask-inner {
   display: block;
-  transform: translateY(115%);
-  transition: transform 0.9s cubic-bezier(.16, 1, .3, 1);
-}
-
-.about-heading.visible .mask-inner {
-  transform: translateY(0);
 }
 
 .about-body {
@@ -651,11 +640,6 @@ nav.nav-in.nav-hidden {
   width: clamp(80px, 12vw, 150px);
   height: clamp(80px, 12vw, 150px);
   opacity: 0.35;
-  transition: transform 0.4s cubic-bezier(.34, 1.56, .64, 1);
-}
-
-.about-arrow-wrap:hover {
-  transform: translate(6px, -6px);
 }
 
 .about-arrow-wrap svg {
@@ -666,13 +650,6 @@ nav.nav-in.nav-hidden {
 .about-arrow-wrap svg line,
 .about-arrow-wrap svg polyline {
   stroke-dasharray: 300;
-  stroke-dashoffset: 300;
-  transition: stroke-dashoffset 1.1s cubic-bezier(.16, 1, .3, 1);
-}
-
-.about-arrow-wrap.visible svg line,
-.about-arrow-wrap.visible svg polyline {
-  stroke-dashoffset: 0;
 }
 
 .about-copy {
@@ -700,37 +677,9 @@ nav.nav-in.nav-hidden {
 
 /* ──────────────────────────────────────────
    SCROLL-REVEAL SYSTEM
+   Handled entirely by GSAP ScrollTrigger (see js/script.js).
+   Elements are visible by default in CSS on purpose.
 ────────────────────────────────────────── */
-.reveal {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 0.7s ease, transform 0.7s ease;
-}
-
-.reveal.visible {
-  opacity: 1;
-  transform: none;
-}
-
-.reveal-delay-1 {
-  transition-delay: 0.10s;
-}
-
-.reveal-delay-2 {
-  transition-delay: 0.22s;
-}
-
-.reveal-delay-3 {
-  transition-delay: 0.38s;
-}
-
-/* About heading carries .reveal for the IO, but its own transition
-   is handled by the nested .mask-inner — suppress the base fade. */
-.about-heading.reveal {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
 
 
 /* ════════════════════════════════════════════
@@ -773,27 +722,19 @@ nav.nav-in.nav-hidden {
 /* Mask-reveal shared pieces for new headings */
 .proj-heading .mask,
 .skills-heading .mask,
-.contact-heading .mask {
+.contact-heading .mask,
+.cta-headline .mask {
   display: block;
   overflow: hidden;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
 }
 
 .proj-heading .mask-inner,
 .skills-heading .mask-inner,
-.contact-heading .mask-inner {
+.contact-heading .mask-inner,
+.cta-headline .mask-inner {
   display: block;
-  transform: translateY(115%);
-  transition: transform 0.9s cubic-bezier(.16, 1, .3, 1);
-}
-
-.mask-delay-1 {
-  transition-delay: 0.12s;
-}
-
-.proj-heading.visible .mask-inner,
-.skills-heading.visible .mask-inner,
-.contact-heading.visible .mask-inner {
-  transform: translateY(0);
 }
 
 /* ──────────────────────────────────────────
@@ -831,31 +772,6 @@ nav.nav-in.nav-hidden {
 
 .proj-item {
   border-bottom: 1px solid var(--rule);
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(.16, 1, .3, 1);
-}
-
-.proj-item.visible {
-  opacity: 1;
-  transform: none;
-}
-
-/* Stagger each card's entrance */
-.proj-item:nth-child(1) {
-  transition-delay: 0.00s;
-}
-
-.proj-item:nth-child(2) {
-  transition-delay: 0.09s;
-}
-
-.proj-item:nth-child(3) {
-  transition-delay: 0.18s;
-}
-
-.proj-item:nth-child(4) {
-  transition-delay: 0.27s;
 }
 
 /* The full-width link row */
@@ -865,9 +781,9 @@ nav.nav-in.nav-hidden {
   perspective: 900px;
   transform-style: preserve-3d;
   will-change: transform;
+  /* (backdrop-filter removed: it blurred a flat cream background, i.e. nothing,
+     but cost a GPU blur pass per row while scrolling) */
   background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   display: grid;
   grid-template-columns: 3.8rem 1fr 2.4rem;
   align-items: center;
@@ -875,7 +791,6 @@ nav.nav-in.nav-hidden {
   padding: 2rem 0.6rem;
   text-decoration: none;
   color: var(--ink);
-  transition: background 0.28s ease, padding-left 0.28s ease;
 }
 
 .proj-toggle {
@@ -898,20 +813,10 @@ nav.nav-in.nav-hidden {
   inset: 0;
   z-index: -1;
   background: linear-gradient(105deg, rgba(74, 112, 104, 0.18), rgba(220, 132, 104, 0.12));
-  opacity: 0;
-  transform: scaleX(0.85);
+  /* GSAP tweens --ov / --ovs on the card for the overlay sweep */
+  opacity: var(--ov, 0);
+  transform: scaleX(var(--ovs, 0.85));
   transform-origin: left;
-  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(.16, 1, .3, 1);
-}
-
-.proj-link:hover {
-  background: rgba(10, 10, 10, 0.04);
-  padding-left: 1.2rem;
-}
-
-.proj-link:hover::before {
-  opacity: 1;
-  transform: scaleX(1);
 }
 
 /* Non-link project cards (no URL provided) — same look, no pointer */
@@ -927,7 +832,6 @@ nav.nav-in.nav-hidden {
   height: 0;
   overflow: hidden;
   opacity: 0;
-  transition: height 0.8s cubic-bezier(.22, 1, .36, 1), opacity 0.65s ease-in-out;
 }
 
 .proj-extra-list {
@@ -978,7 +882,6 @@ nav.nav-in.nav-hidden {
   color: #666;
   margin-bottom: 0.55rem;
   max-width: 540px;
-  transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
 .proj-stack {
@@ -988,7 +891,6 @@ nav.nav-in.nav-hidden {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
 .proj-desc,
@@ -997,12 +899,14 @@ nav.nav-in.nav-hidden {
   transform: translateY(5px);
 }
 
-.proj-link:hover .proj-desc,
-.proj-link:hover .proj-stack,
-.proj-link:focus-visible .proj-desc,
-.proj-link:focus-visible .proj-stack {
-  opacity: 1;
-  transform: none;
+/* No hover on touch devices → show the copy at full strength */
+@media (hover: none) {
+
+  .proj-desc,
+  .proj-stack {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Circular arrow badge */
@@ -1015,21 +919,6 @@ nav.nav-in.nav-hidden {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.35s cubic-bezier(.34, 1.56, .64, 1),
-    border-color 0.28s ease;
-}
-
-.proj-link:hover .proj-arrow {
-  transform: translate(3px, -3px);
-  border-color: var(--ink);
-}
-
-.proj-toggle:hover .proj-toggle-icon {
-  transform: rotate(0);
-}
-
-.proj-toggle[aria-expanded="true"] .proj-toggle-icon {
-  transform: rotate(180deg);
 }
 
 .proj-arrow svg {
@@ -1191,13 +1080,7 @@ nav.nav-in.nav-hidden {
   width: var(--skill-level);
   height: 100%;
   background: #e4b36d;
-  transform: scaleX(0);
   transform-origin: left;
-  transition: transform 1s cubic-bezier(.16, 1, .3, 1) 0.15s;
-}
-
-.skill-bar.visible .skill-bar-track span {
-  transform: scaleX(1);
 }
 
 .skills-portrait {
@@ -1208,14 +1091,7 @@ nav.nav-in.nav-hidden {
   width: clamp(240px, 25vw, 370px);
   height: clamp(430px, 62vw, 680px);
   margin: 0;
-  opacity: 0;
-  transform: translateY(30px) rotate(2deg);
-  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(.16, 1, .3, 1);
-}
-
-.skills-portrait.visible {
-  opacity: 1;
-  transform: translateY(0) rotate(2deg);
+  transform: rotate(2deg);
 }
 
 .skills-portrait-frame {
@@ -1258,20 +1134,22 @@ nav.nav-in.nav-hidden {
 .skills-portrait-frame img {
   position: absolute;
   z-index: 1;
-  right: 50%;
+  /* Centred without a transform so GSAP can own y / scale (parallax + hover) */
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   bottom: 0;
   width: auto;
   height: 90%;
   max-width: none;
   filter: grayscale(0.85) contrast(1.08);
-  transform: translateX(50%);
   transform-origin: bottom center;
-  transition: filter 0.6s ease, transform 0.7s cubic-bezier(.16, 1, .3, 1);
+  transition: filter 0.6s ease; /* colour only — transform belongs to GSAP */
+  will-change: transform;
 }
 
 .skills-portrait-frame:hover img {
   filter: grayscale(0) contrast(1.12) saturate(1.15);
-  transform: translateX(50%) scale(1.08);
 }
 
 .portrait-grid {
@@ -1341,8 +1219,6 @@ nav.nav-in.nav-hidden {
   text-transform: uppercase;
   color: #444;
   margin-bottom: 2.4rem;
-  /* inherits .reveal — override fade start from translateY(30px) */
-  transform: translateY(16px);
 }
 
 .rules-list {
@@ -1356,55 +1232,6 @@ nav.nav-in.nav-hidden {
   gap: 2.8rem;
   padding: 1.15rem 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(.16, 1, .3, 1);
-}
-
-.rule-item.visible {
-  opacity: 1;
-  transform: none;
-}
-
-/* Stagger each rule line */
-.rule-item:nth-child(1) {
-  transition-delay: 0.00s;
-}
-
-.rule-item:nth-child(2) {
-  transition-delay: 0.04s;
-}
-
-.rule-item:nth-child(3) {
-  transition-delay: 0.08s;
-}
-
-.rule-item:nth-child(4) {
-  transition-delay: 0.12s;
-}
-
-.rule-item:nth-child(5) {
-  transition-delay: 0.16s;
-}
-
-.rule-item:nth-child(6) {
-  transition-delay: 0.20s;
-}
-
-.rule-item:nth-child(7) {
-  transition-delay: 0.24s;
-}
-
-.rule-item:nth-child(8) {
-  transition-delay: 0.28s;
-}
-
-.rule-item:nth-child(9) {
-  transition-delay: 0.32s;
-}
-
-.rule-item:nth-child(10) {
-  transition-delay: 0.36s;
 }
 
 .rule-num {
@@ -1462,30 +1289,6 @@ nav.nav-in.nav-hidden {
 
 .faq-item {
   border-bottom: 1px solid var(--rule);
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(.16, 1, .3, 1);
-}
-
-.faq-item.visible {
-  opacity: 1;
-  transform: none;
-}
-
-.faq-item:nth-child(1) {
-  transition-delay: 0.00s;
-}
-
-.faq-item:nth-child(2) {
-  transition-delay: 0.07s;
-}
-
-.faq-item:nth-child(3) {
-  transition-delay: 0.14s;
-}
-
-.faq-item:nth-child(4) {
-  transition-delay: 0.21s;
 }
 
 .faq-question {
@@ -1529,20 +1332,17 @@ nav.nav-in.nav-hidden {
   font-weight: 300;
   color: rgba(10, 10, 10, 0.35);
   line-height: 1;
-  transition: transform 0.35s cubic-bezier(.34, 1.56, .64, 1),
-    color 0.28s ease;
+  transition: color 0.28s ease; /* rotation is a GSAP tween */
   justify-self: end;
   user-select: none;
 }
 
 .faq-item.is-open .faq-toggle {
-  transform: rotate(45deg);
   color: var(--ink);
 }
 
 .faq-answer {
-  overflow: hidden;
-  transition: height 0.45s cubic-bezier(.16, 1, .3, 1);
+  overflow: hidden; /* height is a GSAP tween */
 }
 
 .faq-answer-inner {
@@ -1856,84 +1656,79 @@ nav.nav-in.nav-hidden {
 }
 
 /* ════════════════════════════════════════════
+   GSAP SUPPORT
+   ════════════════════════════════════════════ */
+
+/* Scroll progress bar — scaleX is scrubbed by ScrollTrigger */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  z-index: 9997;
+  pointer-events: none;
+}
+
+.scroll-progress-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #e4b36d;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+/* Fallback when the GSAP CDN is unreachable (script.js adds .no-gsap):
+   everything is already visible; just keep the basic hover affordances. */
+html.no-gsap {
+  scroll-behavior: smooth;
+}
+
+html.no-gsap .proj-link:hover {
+  background: rgba(10, 10, 10, 0.04);
+}
+
+html.no-gsap .proj-link:hover::before {
+  --ov: 1;
+  --ovs: 1;
+}
+
+html.no-gsap .proj-link:hover .proj-desc,
+html.no-gsap .proj-link:hover .proj-stack,
+html.no-gsap .proj-link:focus-visible .proj-desc,
+html.no-gsap .proj-link:focus-visible .proj-stack {
+  opacity: 1;
+  transform: none;
+}
+
+html.no-gsap .proj-toggle[aria-expanded="true"] .proj-toggle-icon svg {
+  transform: rotate(180deg);
+}
+
+/* ════════════════════════════════════════════
    REDUCED MOTION
+   GSAP skips every animation under this query (see gsap.matchMedia in
+   script.js); this just stops the remaining CSS loops. Content is never
+   hidden — the old rule here set display:none on #page and nav.
    ════════════════════════════════════════════ */
 @media (prefers-reduced-motion: reduce) {
 
-  /* Original */
-  .hero-name {
-    animation: none;
+  html {
+    scroll-behavior: auto;
   }
 
-  .hero {
-    animation: none;
-  }
-
-  .arc-1 .arc-svg {
-    animation: none;
-  }
-
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
-  .about-heading .mask-inner {
-    transform: none;
-    transition: none;
-  }
-
-  .about-arrow-wrap svg line,
-  .about-arrow-wrap svg polyline {
-    stroke-dashoffset: 0;
-    transition: none;
-  }
-
-  .arc-svg circle {
-    stroke-dashoffset: 0;
-    transition: none;
-  }
-
-  .arc-dot {
-    opacity: 1;
-    transition: none;
-  }
-
-  #preloader,
-  nav,
-  #page,
-  .hero-photo-wrap img,
-  .hero-name-track,
-
-  .cursor-dot,
-  .cursor-ring {
-    display: none;
-  }
-
-  /* New sections */
+  .hero::before,
+  .hero-name,
+  .arc-1 .arc-svg,
   .ticker-fwd,
   .ticker-rev {
     animation: none;
   }
 
-  .proj-item,
-  .rule-item,
-  .faq-item {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
-  .proj-heading .mask-inner,
-  .skills-heading .mask-inner,
-  .contact-heading .mask-inner {
-    transform: none;
-    transition: none;
-  }
-
-  .skill-bar-track span {
-    transform: scaleX(1);
-    transition: none;
+  .cursor-dot,
+  .cursor-ring {
+    display: none;
   }
 }

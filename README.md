@@ -20,17 +20,21 @@ Personal portfolio website showcasing engineering projects, technical skills, an
 
 ## Tech Stack
 
-Built strictly with clean, modern vanilla web technologies without runtime frameworks or build-tool dependencies:
+Built with vanilla web technologies plus [GSAP](https://gsap.com) for animation. There is no framework and no build step; GSAP, ScrollTrigger and ScrollToPlugin load from the jsDelivr CDN (pinned to 3.15.1 with SRI hashes):
 
 - **HTML5**: Semantic document structure, ARIA accessibility roles and state attributes, Schema.org Person JSON-LD, Open Graph, and Twitter metadata.
-- **CSS3**: Vanilla CSS with custom properties (CSS variables), CSS Grid, Flexbox, hardware-accelerated animations, glassmorphism effects, responsive media queries, and `prefers-reduced-motion` accessibility support.
-- **JavaScript (ES6+)**: Zero-dependency client-side scripting powering:
-  - Session-aware preloader with automatic failsafe
-  - `IntersectionObserver` scroll-reveal and loop-pausing triggers
+- **CSS3**: Vanilla CSS with custom properties (CSS variables), CSS Grid, Flexbox, compositor-only looping animations (gradient drift, marquee, ticker), responsive media queries, and `prefers-reduced-motion` support. Anything GSAP animates has no CSS transition or hidden start state, so the two never fight.
+- **JavaScript (ES6+) + GSAP**:
+  - Session-aware preloader feeding a single master `gsap.timeline()` (nav reveal, masked headline slide-up, subtitle fade, CTA pop)
+  - `ScrollTrigger` reveals with staggers across About, Projects, Skills and Contact
+  - Scrubbed scroll-progress bar and scroll parallax
+  - Project-card hover (scale, overlay sweep, tilt)
+  - Trailing dot/ring cursor with blend-mode changes, and magnetic buttons / social links
+  - `gsap.matchMedia()` gates: cursor, magnetic and parallax effects run only on hover + fine-pointer desktops; everything is skipped under `prefers-reduced-motion`
   - Canvas-based hero particle field with debounced resizing
   - Responsive accessible navigation menu
   - Accessible FAQ accordion with ARIA state synchronization
-  - Custom cursor follower and magnetic button interactions
+  - If the CDN is unreachable the site falls back to a fully visible static page
 - **Typography**: Google Fonts (`Inter`, `Barlow`, `Barlow Condensed`).
 
 ---

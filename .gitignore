@@ -1,23 +1,71 @@
+# ──────────────────────────────────────────────
 # Dependencies
+# (GSAP is loaded from the jsDelivr CDN, so nothing is installed by default.
+#  These only matter if you add npm tooling later.)
+# ──────────────────────────────────────────────
 node_modules/
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Node compile cache (stale artifact)
-node-compile-cache/
-%USERPROFILE%/
-
-# Environment
+# ──────────────────────────────────────────────
+# Environment & secrets
+# ──────────────────────────────────────────────
 .env
-.env.local
+.env.*
+!.env.example
 
+# ──────────────────────────────────────────────
+# Deployment (Vercel CLI project link + build output)
+# ──────────────────────────────────────────────
+.vercel/
+
+# ──────────────────────────────────────────────
 # Logs
+# ──────────────────────────────────────────────
 *.log
+logs/
 
+# ──────────────────────────────────────────────
 # OS files
+# ──────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
 
-# Editor
+# ──────────────────────────────────────────────
+# Editors / IDEs
+# ──────────────────────────────────────────────
 .vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ──────────────────────────────────────────────
+# Local tooling
+# ──────────────────────────────────────────────
+.claude/settings.local.json
+
+# ──────────────────────────────────────────────
+# Scratch, backups & exports
+# ──────────────────────────────────────────────
+tmp/
+temp/
+*.tmp
+*.bak
+*.zip
+
+# ──────────────────────────────────────────────
+# Project-specific
+# ──────────────────────────────────────────────
+# Stale artifacts from earlier tooling runs
+node-compile-cache/
+%USERPROFILE%/
 
 # Local docs (contains file:/// paths)
 improvement_implementation_plan.md
