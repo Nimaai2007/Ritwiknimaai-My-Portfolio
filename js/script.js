@@ -378,13 +378,138 @@
     });
   }
 
+  /* Split each line of a heading into words → characters.
+     Words stay inline-block + nowrap so line wrapping is unchanged; the
+     heading gets an aria-label and the visual copy is hidden from screen
+     readers so it is still announced as normal text. Idempotent. */
+  function splitHeading(heading) {
+    if (!heading.dataset.split) {
+      if (!heading.hasAttribute('aria-label')) {
+        heading.setAttribute('aria-label', heading.textContent.replace(/\s+/g, ' ').trim());
+      }
+      $$('.mask', heading).forEach((mask) => {
+        mask.setAttribute('aria-hidden', 'true');
+        const inner = $('.mask-inner', mask);
+        if (!inner) return;
+        const words = inner.textContent.trim().split(/\s+/);
+        inner.dataset.text = words.join(' ');
+        inner.textContent = '';
+        words.forEach((word, i) => {
+          const w = document.createElement('span');
+          w.className = 'split-word';
+          Array.from(word).forEach((ch) => {
+            const c = document.createElement('span');
+            c.className = 'split-char';
+            c.textContent = ch;
+            w.appendChild(c);
+          });
+          inner.appendChild(w);
+          if (i < words.length - 1) inner.appendChild(document.createTextNode(' '));
+        });
+      });
+      heading.dataset.split = '1';
+      fixKerning(heading);
+      // Web fonts change glyph metrics when they arrive — measure again then
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fixKerning(heading));
+    }
+    return $$('.split-char', heading);
+  }
+
+  /* Separate inline-block characters lose font kerning ("Yo", "AV" …), which
+     would make the heading wider than the original. Measure each glyph's
+     natural advance in an unsplit hidden copy and give the split character the
+     difference as a margin (in em, so it scales with the fluid font size). */
+  function fixKerning(heading) {
+    $$('.mask-inner', heading).forEach((inner) => {
+      const text = inner.dataset.text;
+      if (!text) return;
+      const chars = $$('.split-char', inner);
+      const fontSize = parseFloat(getComputedStyle(inner).fontSize);
+      if (!chars.length || !fontSize) return;
+
+      const probe = document.createElement('span');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;pointer-events:none';
+      probe.textContent = text;
+      inner.appendChild(probe);
+
+      const node = probe.firstChild;
+      let ci = 0;
+      for (let i = 0; i < text.length && ci < chars.length; i += 1) {
+        if (/\s/.test(text[i])) continue;
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const natural = range.getBoundingClientRect().width;
+        const el = chars[ci];
+        ci += 1;
+        el.style.marginRight = '0';
+        const split = el.getBoundingClientRect().width;
+        const diff = natural - split;
+        el.style.marginRight = Math.abs(diff) > 0.01 ? (diff / fontSize).toFixed(4) + 'em' : '';
+      }
+      probe.remove();
+    });
+  }
+
+  /* Per-character delay: ~0.05s for short words, capped so long lines
+     still finish their stagger within ~0.7s. */
+  const charStagger = (chars) => Math.min(0.05, 0.7 / Math.max(chars.length, 1));
+
+  /* Doodle arrow (About): strokes are drawn on one after another like a pen,
+     then the whole drawing "boils" — a tiny stepped jitter every ~0.2s, the
+     classic hand-drawn-animation look. The boil only runs while on screen. */
+  function buildDoodleArrow() {
+    const arrow = $('.about-arrow-wrap');
+    if (!arrow) return;
+    const group = $('.doodle-arrow', arrow);
+    const shaft = $$('.doodle-shaft', arrow);
+    const heads = $$('.doodle-head', arrow);
+    const sparks = $$('.doodle-spark', arrow);
+    if (!group || !shaft.length) return;
+
+    // dasharray "1 2" + offset just past 1 = fully undrawn with no stray round-cap dot
+    gsap.set([...shaft, ...heads, ...sparks], { strokeDasharray: '1 2', strokeDashoffset: 1.03 });
+
+    const poses = [
+      { rotation: -1.4, x: -1, y: 1 },
+      { rotation: 1.1, x: 1.2, y: -0.8 },
+      { rotation: -0.5, x: 0, y: 1.6 },
+      { rotation: 0.9, x: -1.3, y: -0.7 }
+    ];
+    const step = 0.2;
+    const boil = gsap.timeline({ repeat: -1, paused: true });
+    poses.forEach((pose, i) => boil.set(group, pose, i * step));
+    boil.to({}, { duration: step }, (poses.length - 1) * step); // pad the last pose to a full step
+
+    gsap.timeline({
+      scrollTrigger: { trigger: arrow, start: at('top 85%'), once: true },
+      onComplete: () => {
+        arrow.dataset.drawn = '1';
+        if (ScrollTrigger.isInViewport(arrow)) boil.play();
+      }
+    })
+      .from(arrow, { opacity: 0, duration: 0.5, ease: 'power3.out' }, 0)  // resolves to the CSS opacity (.35)
+      .to(shaft, { strokeDashoffset: 0, duration: 0.9, ease: 'power2.inOut' }, 0.05)
+      .to(heads[0], { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out' }, 0.8)
+      .to(heads[1], { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out' }, 1.15)
+      .to(sparks, { strokeDashoffset: 0, duration: 0.4, ease: 'power2.out', stagger: 0.1 }, 1.5);
+
+    ScrollTrigger.create({
+      trigger: arrow,
+      onToggle: (self) => { if (arrow.dataset.drawn && self.isActive) boil.play(); else boil.pause(); }
+    });
+  }
+
   function buildScrollReveals() {
-    /* Masked headings — each .mask-inner slides up inside its overflow:hidden mask */
+    /* Section headings — same entrance as the hero name: every character
+       slides up from below inside the heading's overflow:hidden mask. */
     ['.about-heading', '.proj-heading', '.skills-heading', '.contact-heading'].forEach((sel) => {
       const heading = $(sel);
       if (!heading) return;
-      gsap.from($$('.mask-inner', heading), {
-        yPercent: 115, duration: 0.9, ease: 'expo.out', stagger: 0.12,
+      const chars = splitHeading(heading);
+      gsap.from(chars, {
+        yPercent: 125, duration: 0.9, ease: 'expo.out', stagger: charStagger(chars),
         scrollTrigger: { trigger: heading, start: at('top 85%'), once: true }
       });
     });
@@ -393,15 +518,7 @@
     batchReveal($$('.reveal'), { opacity: 0, y: 24 }, { duration: 0.7 }, 'top 92%');
 
     /* — About — */
-    const arrow = $('.about-arrow-wrap');
-    if (arrow) {
-      gsap.timeline({
-        defaults: { ease: 'expo.out' },
-        scrollTrigger: { trigger: arrow, start: at('top 85%'), once: true }
-      })
-        .from(arrow, { opacity: 0, duration: 0.8 }, 0)                     // resolves to the CSS opacity (.35)
-        .from($$('line, polyline', arrow), { strokeDashoffset: 300, duration: 0.9, stagger: 0.12 }, 0);
-    }
+    buildDoodleArrow();
     const aboutCopy = $('.about-copy');
     if (aboutCopy) {
       gsap.from($$('p', aboutCopy), {
@@ -451,12 +568,13 @@
 
     const cta = $('.contact-cta');
     if (cta) {
+      const ctaChars = splitHeading($('.cta-headline', cta));
       gsap.timeline({
         defaults: { ease: 'expo.out' },
         scrollTrigger: { trigger: cta, start: at('top 80%'), once: true }
       })
         .from($('.cta-rule', cta), { scaleX: 0, transformOrigin: 'left center', duration: 0.9 }, 0)
-        .from($$('.cta-headline .mask-inner', cta), { yPercent: 115, duration: 0.9, stagger: 0.12 }, 0.1)
+        .from(ctaChars, { yPercent: 125, duration: 0.9, stagger: charStagger(ctaChars) }, 0.1)
         .from($$('.cta-btn', cta), { scale: 0.6, opacity: 0, duration: 0.7, ease: 'back.out(1.7)', stagger: 0.1 }, 0.5);
     }
 
@@ -719,7 +837,15 @@
   function initArrowHover(on) {
     const arrow = $('.about-arrow-wrap');
     if (!arrow) return;
-    on(arrow, 'mouseenter', () => gsap.to(arrow, { x: 6, y: -6, duration: 0.6, ease: 'back.out(2)', overwrite: 'auto' }));
+    on(arrow, 'mouseenter', () => {
+      gsap.to(arrow, { x: 6, y: -6, duration: 0.6, ease: 'back.out(2)', overwrite: 'auto' });
+      // Re-draw the doodle on hover (only once the intro draw has finished)
+      if (arrow.dataset.drawn) {
+        gsap.fromTo($$('.doodle-shaft, .doodle-head, .doodle-spark', arrow),
+          { strokeDashoffset: 1.03 },
+          { strokeDashoffset: 0, duration: 0.55, ease: 'power2.inOut', stagger: 0.08, overwrite: 'auto' });
+      }
+    });
     on(arrow, 'mouseleave', () => gsap.to(arrow, { x: 0, y: 0, duration: 0.6, ease: 'power3.out', overwrite: 'auto' }));
   }
 

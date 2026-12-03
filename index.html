@@ -210,10 +210,16 @@
 
         <div class="about-body">
           <div class="about-arrow-wrap" aria-hidden="true">
-            <svg viewBox="0 0 130 130" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <line x1="15" y1="115" x2="115" y2="15" stroke="#fff" stroke-width="10" stroke-linecap="square" />
-              <polyline points="55,15 115,15 115,75" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="miter"
-                stroke-linecap="square" />
+            <!-- Hand-drawn doodle arrow: each stroke is its own path (pathLength=1) so GSAP can draw it on like a pen -->
+            <svg viewBox="0 0 130 130" fill="none" overflow="visible" xmlns="http://www.w3.org/2000/svg">
+              <g class="doodle-arrow" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+                <path class="doodle-shaft" pathLength="1" stroke-width="8" d="M16 114 C 34 97, 47 87, 63 71 C 80 54, 97 37, 113 19" />
+                <path class="doodle-head" pathLength="1" stroke-width="8" d="M50 19 C 74 14, 96 18, 118 14" />
+                <path class="doodle-head" pathLength="1" stroke-width="8" d="M113 10 C 117 34, 112 56, 115 80" />
+                <path class="doodle-spark" pathLength="1" stroke-width="5" d="M124 6 L133 -3" />
+                <path class="doodle-spark" pathLength="1" stroke-width="5" d="M129 22 L140 19" />
+                <path class="doodle-spark" pathLength="1" stroke-width="5" d="M104 3 L106 -8" />
+              </g>
             </svg>
           </div>
 

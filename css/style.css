@@ -629,6 +629,19 @@ nav {
   display: block;
 }
 
+/* Headings are split into characters by script.js; each char slides up inside
+   the .mask (overflow:hidden), exactly like the hero name's words. Words stay
+   unbreakable so wrapping is unchanged. */
+.split-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.split-char {
+  display: inline-block;
+  will-change: transform;
+}
+
 .about-body {
   display: flex;
   align-items: flex-start;
@@ -647,9 +660,10 @@ nav {
   height: 100%;
 }
 
-.about-arrow-wrap svg line,
-.about-arrow-wrap svg polyline {
-  stroke-dasharray: 300;
+/* Doodle arrow: stroke draw-in + "line boil" wobble are GSAP (script.js).
+   Visible by default, so it still shows if the script never runs. */
+.about-arrow-wrap svg {
+  overflow: visible;
 }
 
 .about-copy {
