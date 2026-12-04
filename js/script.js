@@ -365,16 +365,123 @@
     });
   }
 
-  /* Stagger-reveal a group as it enters the viewport */
-  function batchReveal(targets, from, to, start) {
-    if (!targets.length) return;
-    gsap.set(targets, from);
-    ScrollTrigger.batch(targets, {
-      start: at(start || 'top 88%'),
-      once: true,
-      onEnter: (batch) => gsap.to(batch, Object.assign({
-        opacity: 1, y: 0, duration: 0.8, ease: 'power3.out', stagger: 0.1, overwrite: 'auto'
-      }, to))
+  /* ── Bidirectional reveal engine ──────────────────────────────
+     Every animated element has three poses:
+        below  (before it arrives)  →  shown  →  above (after it was scrolled past)
+     ScrollTrigger callbacks move it between poses in whichever direction the
+     user scrolls, so every entrance AND exit replays on each pass — scroll down
+     and things slide up and out, scroll back and they come in from above.
+     Rules: only transform/opacity; exits are quicker than entrances; the `end`
+     of a trigger is never clamped (a clamped end near the page bottom would fire
+     "leave" the moment you reach the footer). */
+  const EXIT = { duration: 0.5, ease: 'power2.in' };
+
+  /* Staggered tweens, one per element. Each element remembers its current tween
+     and kills it before a new one starts, so a stagger-delayed older tween can
+     never start late and overrule a newer pose after a fast scroll. */
+  const current = new WeakMap();
+  function to(targets, vars) {
+    const els = gsap.utils.toArray(targets);
+    const { stagger = 0, ...rest } = vars;
+    const each = typeof stagger === 'number' ? stagger : (stagger.each || 0);
+    const fromEnd = typeof stagger === 'object' && stagger.from === 'end';
+    return els.map((el, i) => {
+      const prev = current.get(el);
+      if (prev) prev.kill();
+      const tw = gsap.to(el, { ...rest, delay: (fromEnd ? els.length - 1 - i : i) * each });
+      current.set(el, tw);
+      return tw;
+    });
+  }
+
+  function poses(cfg) {
+    const { dist = 40, dur = 0.8, stagger = 0.1, exitStagger = 0.04 } = cfg;
+    return {
+      hidden: { opacity: 0, y: dist },
+      show: (t) => to(t, { opacity: 1, y: 0, duration: dur, ease: 'power3.out', stagger }),
+      out: (t) => to(t, { opacity: 0, y: -dist * 0.75, ...EXIT, stagger: exitStagger }),
+      back: (t) => to(t, { opacity: 0, y: dist, ...EXIT, stagger: { each: exitStagger, from: 'end' } })
+    };
+  }
+
+  /* One element / group tied to one trigger */
+  function bidi(targets, trigger, cfg = {}) {
+    const els = gsap.utils.toArray(targets);
+    if (!els.length) return;
+    const p = poses(cfg);
+    gsap.set(els, p.hidden);
+    ScrollTrigger.create({
+      trigger,
+      start: at(cfg.start || 'top 88%'),
+      end: cfg.end || 'bottom 14%',
+      onEnter: () => p.show(els),
+      onEnterBack: () => p.show(els),
+      onLeave: () => p.out(els),
+      onLeaveBack: () => p.back(els)
+    });
+  }
+
+  /* Many elements, each with its own trigger. Events are queued for a moment so
+     elements crossing together are staggered, and only each element's LATEST
+     state is applied (ScrollTrigger.batch keeps separate enter/leave queues, which
+     can replay out of order after a fast scroll jump). */
+  function bidiBatch(targets, cfg = {}) {
+    const els = gsap.utils.toArray(targets);
+    if (!els.length) return;
+    const p = poses(cfg);
+    const pending = new Map();
+    let timer = null;
+    const flush = () => {
+      timer = null;
+      const groups = { show: [], out: [], back: [] };
+      els.forEach((el) => { if (pending.has(el)) groups[pending.get(el)].push(el); });
+      pending.clear();
+      Object.keys(groups).forEach((k) => { if (groups[k].length) p[k](groups[k]); });
+    };
+    const queue = (el, state) => {
+      pending.set(el, state);
+      if (!timer) timer = gsap.delayedCall(0.06, flush);
+    };
+    gsap.set(els, p.hidden);
+    els.forEach((el) => ScrollTrigger.create({
+      trigger: el,
+      start: at(cfg.start || 'top 88%'),
+      end: cfg.end || 'bottom 14%',
+      onEnter: () => queue(el, 'show'),
+      onEnterBack: () => queue(el, 'show'),
+      onLeave: () => queue(el, 'out'),
+      onLeaveBack: () => queue(el, 'back')
+    }));
+  }
+
+  /* A paused timeline that plays on entering and rewinds (faster) on leaving */
+  function toggleTimeline(tl, trigger, cfg = {}) {
+    const speed = cfg.outSpeed || 2;
+    const out = () => { if (cfg.onOut) cfg.onOut(); tl.timeScale(speed).reverse(); };
+    const into = () => tl.timeScale(1).play();
+    ScrollTrigger.create({
+      trigger,
+      start: at(cfg.start || 'top 85%'),
+      end: cfg.end || 'bottom 12%',
+      onEnter: into, onEnterBack: into, onLeave: out, onLeaveBack: out
+    });
+  }
+
+  /* Characters slide up inside the heading mask (like the hero name) and
+     slide out the top / back down the bottom on exit. */
+  function bidiChars(heading, chars) {
+    const each = charStagger(chars);
+    gsap.set(chars, { yPercent: 125 });
+    const go = (y, vars) => to(chars, { yPercent: y, ...vars });
+    const enter = () => go(0, { duration: 0.9, ease: 'expo.out', stagger: each });
+    ScrollTrigger.create({
+      trigger: heading,
+      start: at('top 85%'),
+      end: 'bottom 15%',
+      onEnter: enter,
+      onEnterBack: enter,
+      onLeave: () => go(-125, { duration: 0.55, ease: 'power3.in', stagger: each * 0.5 }),
+      onLeaveBack: () => go(125, { duration: 0.55, ease: 'power3.in', stagger: { each: each * 0.5, from: 'end' } })
     });
   }
 
@@ -482,8 +589,8 @@
     poses.forEach((pose, i) => boil.set(group, pose, i * step));
     boil.to({}, { duration: step }, (poses.length - 1) * step); // pad the last pose to a full step
 
-    gsap.timeline({
-      scrollTrigger: { trigger: arrow, start: at('top 85%'), once: true },
+    const draw = gsap.timeline({
+      paused: true,
       onComplete: () => {
         arrow.dataset.drawn = '1';
         if (ScrollTrigger.isInViewport(arrow)) boil.play();
@@ -495,103 +602,111 @@
       .to(heads[1], { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out' }, 1.15)
       .to(sparks, { strokeDashoffset: 0, duration: 0.4, ease: 'power2.out', stagger: 0.1 }, 1.5);
 
+    // Drawn on entering; un-drawn (pen runs backwards) when scrolled past
+    toggleTimeline(draw, arrow, {
+      start: 'top 85%', end: 'bottom 15%', outSpeed: 2.2,
+      onOut: () => { delete arrow.dataset.drawn; boil.pause(); }
+    });
+
     ScrollTrigger.create({
       trigger: arrow,
       onToggle: (self) => { if (arrow.dataset.drawn && self.isActive) boil.play(); else boil.pause(); }
     });
   }
 
-  function buildScrollReveals() {
-    /* Section headings — same entrance as the hero name: every character
-       slides up from below inside the heading's overflow:hidden mask. */
+    function buildScrollReveals() {
+    /* Section headings — characters slide up inside the mask like the hero name,
+       and out through the top when scrolled past. */
     ['.about-heading', '.proj-heading', '.skills-heading', '.contact-heading'].forEach((sel) => {
       const heading = $(sel);
-      if (!heading) return;
-      const chars = splitHeading(heading);
-      gsap.from(chars, {
-        yPercent: 125, duration: 0.9, ease: 'expo.out', stagger: charStagger(chars),
-        scrollTrigger: { trigger: heading, start: at('top 85%'), once: true }
-      });
+      if (heading) bidiChars(heading, splitHeading(heading));
     });
 
     /* Eyebrow labels */
-    batchReveal($$('.reveal'), { opacity: 0, y: 24 }, { duration: 0.7 }, 'top 92%');
+    bidiBatch($$('.reveal'), { dist: 24, dur: 0.7, start: 'top 92%' });
 
     /* — About — */
     buildDoodleArrow();
     const aboutCopy = $('.about-copy');
-    if (aboutCopy) {
-      gsap.from($$('p', aboutCopy), {
-        opacity: 0, y: 30, duration: 0.8, stagger: 0.15,
-        scrollTrigger: { trigger: aboutCopy, start: at('top 85%'), once: true }
-      });
-    }
+    if (aboutCopy) bidi($$('p', aboutCopy), aboutCopy, { dist: 30, stagger: 0.15, start: 'top 85%' });
 
     /* — Projects — */
-    batchReveal($$('.proj-item'), { opacity: 0, y: 40 }, { duration: 0.9 }, 'top 90%');
+    bidiBatch($$('.proj-item'), { dist: 40, dur: 0.9, start: 'top 90%' });
 
     /* — Skills — */
-    $$('.skill-bar').forEach((bar, i) => {
+    $$('.skill-bar').forEach((bar) => {
       const fill = $('.skill-bar-track span', bar);
       const pct = $('.skill-bar-meta span:last-child', bar);
       const target = pct ? parseInt(pct.textContent, 10) : NaN;
       const counter = { value: 0 };
 
-      const tl = gsap.timeline({
-        delay: i * 0.1,
-        defaults: { ease: 'power3.out' },
-        scrollTrigger: { trigger: bar, start: at('top 92%'), once: true }
-      });
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
       tl.from(bar, { opacity: 0, y: 24, duration: 0.7 }, 0)
         .from(fill, { scaleX: 0, transformOrigin: 'left center', duration: 0.9, ease: 'expo.out' }, 0.15);
       if (!Number.isNaN(target)) {
         tl.fromTo(counter, { value: 0 }, {
           value: target, duration: 0.9, ease: 'expo.out',
-          onUpdate: () => { pct.textContent = Math.round(counter.value) + '%'; },
-          onComplete: () => { pct.textContent = target + '%'; }
+          onUpdate: () => { pct.textContent = Math.round(counter.value) + '%'; }
         }, 0.15);
       }
+      toggleTimeline(tl, bar, { start: 'top 92%', end: 'bottom 10%' }); // bars refill every pass
     });
 
     const portrait = $('.skills-portrait');
-    if (portrait) {
-      gsap.from(portrait, {
-        opacity: 0, y: 60, duration: 0.9, ease: 'expo.out',
-        scrollTrigger: { trigger: portrait, start: at('top 88%'), once: true }
-      });
-    }
+    if (portrait) bidi(portrait, portrait, { dist: 60, dur: 0.9, start: 'top 88%' });
 
-    batchReveal($$('.rule-item'), { opacity: 0, y: 20 }, { duration: 0.7, stagger: 0.1 }, 'top 92%');
+    bidiBatch($$('.rule-item'), { dist: 20, dur: 0.7, start: 'top 92%' });
 
     /* — Contact — */
-    batchReveal($$('.faq-item'), { opacity: 0, y: 24 }, { duration: 0.7, stagger: 0.09 }, 'top 92%');
+    bidiBatch($$('.faq-item'), { dist: 24, dur: 0.7, stagger: 0.09, start: 'top 92%' });
 
     const cta = $('.contact-cta');
     if (cta) {
       const ctaChars = splitHeading($('.cta-headline', cta));
-      gsap.timeline({
-        defaults: { ease: 'expo.out' },
-        scrollTrigger: { trigger: cta, start: at('top 80%'), once: true }
-      })
-        .from($('.cta-rule', cta), { scaleX: 0, transformOrigin: 'left center', duration: 0.9 }, 0)
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } });
+      tl.from($('.cta-rule', cta), { scaleX: 0, transformOrigin: 'left center', duration: 0.9 }, 0)
         .from(ctaChars, { yPercent: 125, duration: 0.9, stagger: charStagger(ctaChars) }, 0.1)
         .from($$('.cta-btn', cta), { scale: 0.6, opacity: 0, duration: 0.7, ease: 'back.out(1.7)', stagger: 0.1 }, 0.5);
+      toggleTimeline(tl, cta, { start: 'top 80%', end: 'bottom 5%' });
     }
 
+    // Opacity only: translating the last element on the page would stretch the
+    // scrollable height while it animates and throw off ScrollTrigger's "max".
     const footer = $('.site-footer');
-    if (footer) {
-      // Opacity only: translating the last element on the page would stretch the
-      // scrollable height while it animates and throw off ScrollTrigger's "max".
-      gsap.from(footer, {
-        opacity: 0, duration: 0.7,
-        scrollTrigger: { trigger: footer, start: at('top 100%'), once: true }
+    if (footer) bidi(footer, footer, { dist: 0, dur: 0.7, start: 'top 100%' });
+  }
+
+  /* Hero exit: the intro text drifts up and fades as you leave (scrubbed, so it
+     also reverses smoothly), and the name's words slide out of their mask on
+     the way out and rise again each time you scroll back to the top. */
+  function buildHeroExit() {
+    const hero = $('.hero');
+    if (!hero) return;
+
+    const label = $('.hero-label');
+    if (label) {
+      gsap.to(label, {
+        opacity: 0, y: -60, ease: 'none',
+        scrollTrigger: { trigger: doc, start: 0, end: () => hero.offsetHeight * 0.5, scrub: true }
+      });
+    }
+
+    const words = $$('.hero-word');
+    if (words.length) {
+      ScrollTrigger.create({
+        trigger: hero,
+        start: 'top top',
+        end: 'bottom 25%',
+        onLeave: () => { if (introDone) to(words, { yPercent: -115, duration: 0.5, ease: 'power3.in', stagger: 0.04 }); },
+        onEnterBack: () => { if (introDone) to(words, { yPercent: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08 }); }
       });
     }
   }
 
-  function motionSetup() {
+    function motionSetup() {
     buildIntro();
     buildScrollReveals();
+    buildHeroExit();
     buildNavAutoHide();
   }
 

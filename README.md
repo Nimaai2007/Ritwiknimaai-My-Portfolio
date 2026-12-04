@@ -26,7 +26,7 @@ Built with vanilla web technologies plus [GSAP](https://gsap.com) for animation.
 - **CSS3**: Vanilla CSS with custom properties (CSS variables), CSS Grid, Flexbox, compositor-only looping animations (gradient drift, marquee, ticker), responsive media queries, and `prefers-reduced-motion` support. Anything GSAP animates has no CSS transition or hidden start state, so the two never fight.
 - **JavaScript (ES6+) + GSAP**:
   - Session-aware preloader feeding a single master `gsap.timeline()` (nav reveal, masked headline slide-up, subtitle fade, CTA pop)
-  - `ScrollTrigger` reveals with staggers across About, Projects, Skills and Contact
+  - Bidirectional `ScrollTrigger` entry **and** exit animations across About, Projects, Skills and Contact: every element slides in as you arrive and slides/fades out as you leave, and the whole thing replays on every pass in either direction (headings roll through their masks, skill bars refill, the doodle arrow redraws)
   - Scrubbed scroll-progress bar and scroll parallax
   - Project-card hover (scale, overlay sweep, tilt)
   - Trailing dot/ring cursor with blend-mode changes, and magnetic buttons / social links
